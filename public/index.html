@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto IMPORTRANGE & Share - Web Tool</title>
+<meta name="description" content="Công cụ tự động cấp quyền IMPORTRANGE và chia sẻ Google Sheets/Drive online">
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0a0a12;--surface:#12121f;--card:#161625;--border:#222240;--primary:#6366f1;--primary-g:#6366f130;--secondary:#a855f7;--accent:#ec4899;--success:#10b981;--error:#ef4444;--warn:#f59e0b;--text:#e8e8f4;--dim:#7878a0;--muted:#444466;--radius:14px}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 0%,#6366f108,transparent 60%),radial-gradient(ellipse at 80% 100%,#a855f708,transparent 60%);pointer-events:none}
+
+.app{max-width:1200px;margin:0 auto;padding:24px 20px;position:relative}
+
+/* Header */
+.header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:24px;flex-wrap:wrap;gap:12px}
+.header-left{display:flex;align-items:center;gap:14px}
+.header h1{font-size:1.4em;font-weight:800;background:linear-gradient(135deg,#6366f1,#a855f7,#ec4899);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-right{display:flex;align-items:center;gap:12px}
+
+/* Tabs */
+.tabs{display:flex;gap:4px;margin-bottom:20px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:6px;width:fit-content}
+.tab{padding:10px 24px;border-radius:10px;font-size:.9em;font-weight:600;cursor:pointer;transition:all .25s;border:none;background:transparent;color:var(--dim);font-family:'Inter',sans-serif}
+.tab:hover{color:var(--text);background:var(--surface)}
+.tab.active{background:linear-gradient(135deg,var(--primary),var(--secondary));color:#fff;box-shadow:0 4px 16px var(--primary-g)}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border:none;border-radius:10px;font-family:'Inter';font-size:.88em;font-weight:600;cursor:pointer;transition:all .2s}
+.btn:active{transform:scale(.96)}
+.btn-login{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;box-shadow:0 4px 16px var(--primary-g)}
+.btn-login:hover{box-shadow:0 6px 24px #6366f150}
+.btn-login.logging{background:linear-gradient(135deg,#f59e0b,#d97706);animation:pulse 1.5s infinite}
+.btn-login.logged{background:linear-gradient(135deg,#10b981,#059669)}
+.btn-grant{background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:1em;padding:14px 32px;box-shadow:0 4px 20px #10b98130;width:100%}
+.btn-grant:hover{box-shadow:0 8px 30px #10b98150;transform:translateY(-1px)}
+.btn-grant:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-process{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:1em;padding:14px 32px;box-shadow:0 4px 20px var(--primary-g);width:100%}
+.btn-process:hover{box-shadow:0 8px 30px #6366f150;transform:translateY(-1px)}
+.btn-process:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-share{background:linear-gradient(135deg,#ec4899,#be185d);color:#fff;font-size:1em;padding:14px 32px;box-shadow:0 4px 20px #ec489930;width:100%}
+.btn-share:hover{box-shadow:0 8px 30px #ec489950;transform:translateY(-1px)}
+.btn-share:disabled{opacity:.4;cursor:not-allowed;transform:none!important;box-shadow:none!important}
+.btn-apply{padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--secondary);font-size:.75em;font-weight:600;cursor:pointer;transition:all .2s;font-family:'Inter',sans-serif;white-space:nowrap}
+.btn-apply:hover{background:var(--secondary);color:#fff;border-color:var(--secondary)}
+
+.badge{padding:6px 14px;border-radius:20px;font-size:.82em;font-weight:500;display:inline-flex;align-items:center;gap:5px}
+.badge-ok{background:#10b98118;color:#10b981;border:1px solid #10b98130}
+.badge-no{background:#ef444418;color:#ef4444;border:1px solid #ef444430}
+.badge-wait{background:#f59e0b18;color:#f59e0b;border:1px solid #f59e0b30}
+
+/* Main grid: left / right */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px}
+@media(max-width:768px){.grid{grid-template-columns:1fr}}
+
+.panel{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;position:relative;overflow:hidden;transition:border-color .3s}
+.panel:hover{border-color:#6366f140}
+.panel-header{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.panel-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2em;flex-shrink:0}
+.panel-source .panel-icon{background:linear-gradient(135deg,#6366f1,#4f46e5)}
+.panel-target .panel-icon{background:linear-gradient(135deg,#a855f7,#7c3aed)}
+.panel-share-files .panel-icon{background:linear-gradient(135deg,#ec4899,#be185d)}
+.panel-share-emails .panel-icon{background:linear-gradient(135deg,#f59e0b,#d97706)}
+.panel-title{font-weight:700;font-size:1em}
+.panel-sub{font-size:.78em;color:var(--dim)}
+.panel-count{margin-left:auto;font-size:.8em;color:var(--dim)}
+.panel-count b{color:var(--primary)}
+
+textarea{width:100%;min-height:450px;background:var(--bg);border:1.5px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-family:'JetBrains Mono','Consolas',monospace;font-size:.82em;line-height:1.7;resize:vertical;transition:border-color .3s;outline:none}
+textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-g)}
+textarea::placeholder{color:var(--muted);font-family:'Inter',sans-serif;font-size:.95em}
+
+/* Bottom section */
+.bottom{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px}
+.progress-bar{width:100%;height:5px;background:var(--bg);border-radius:3px;overflow:hidden;margin:14px 0}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--primary),var(--success));border-radius:3px;transition:width .3s}
+.stats{display:flex;gap:16px;justify-content:center;margin:14px 0;flex-wrap:wrap}
+.stat{text-align:center;padding:10px 20px;border-radius:10px;background:var(--bg);border:1px solid var(--border);min-width:80px}
+.stat-val{font-size:1.6em;font-weight:800}
+.stat-lbl{font-size:.7em;color:var(--dim);margin-top:2px}
+.s-ok .stat-val{color:var(--success)}
+.s-fail .stat-val{color:var(--error)}
+.s-total .stat-val{color:var(--primary)}
+
+.results{max-height:240px;overflow-y:auto;margin-top:12px}
+.results::-webkit-scrollbar{width:5px}
+.results::-webkit-scrollbar-track{background:var(--bg)}
+.results::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.r-item{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;margin-bottom:4px;font-size:.8em;font-family:monospace;animation:fadeIn .2s}
+.r-ok{background:#10b98108;border:1px solid #10b98115;color:#10b981}
+.r-fail{background:#ef444408;border:1px solid #ef444415;color:#ef4444}
+
+/* Share Preview Table */
+.share-table-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:20px;animation:fadeIn .3s}
+.share-table{width:100%;border-collapse:separate;border-spacing:0;font-size:.85em}
+.share-table thead th{background:var(--surface);color:var(--dim);font-weight:600;padding:10px 12px;text-align:left;font-size:.85em;text-transform:uppercase;letter-spacing:.5px;position:sticky;top:0}
+.share-table thead th:first-child{border-radius:10px 0 0 10px}
+.share-table thead th:last-child{border-radius:0 10px 10px 0}
+.share-table tbody tr{transition:background .15s}
+.share-table tbody tr:hover{background:#ffffff06}
+.share-table td{padding:8px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+.share-table .id-cell{font-family:'Consolas',monospace;font-size:.85em;color:var(--dim);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.share-table .email-cell{color:var(--text);font-weight:500}
+.share-table select{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-family:'Inter',sans-serif;font-size:.9em;outline:none;cursor:pointer;transition:border-color .2s;width:100%;min-width:140px}
+.share-table select:focus{border-color:var(--primary)}
+.share-table input[type=text]{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:6px 10px;color:var(--text);font-family:'Inter',sans-serif;font-size:.9em;outline:none;transition:border-color .2s;width:100%;min-width:120px}
+.share-table input[type=text]:focus{border-color:var(--primary)}
+.share-table-scroll{max-height:400px;overflow-y:auto;border-radius:10px}
+.share-table-scroll::-webkit-scrollbar{width:5px}
+.share-table-scroll::-webkit-scrollbar-track{background:var(--bg)}
+.share-table-scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+.th-with-apply{display:flex;align-items:center;gap:8px}
+.mismatch-warn{background:#f59e0b12;border:1px solid #f59e0b30;border-radius:10px;padding:12px 16px;margin-bottom:16px;color:#f59e0b;font-size:.88em;display:flex;align-items:center;gap:8px;animation:fadeIn .3s}
+.row-num{color:var(--muted);font-size:.8em;font-weight:600;width:36px;text-align:center}
+
+/* Notify checkbox */
+.notify-cell{text-align:center}
+.notify-check{width:18px;height:18px;accent-color:var(--primary);cursor:pointer;vertical-align:middle}
+.note-disabled{opacity:.35;pointer-events:none;background:var(--surface)!important;border-color:var(--border)!important}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const {useState, useEffect, useRef} = React;
+
+function App() {
+  const [activeTab, setActiveTab] = useState('importrange');
+  const [login, setLogin] = useState('idle');
+  const [email, setEmail] = useState('');
+
+  // --- IMPORTRANGE state ---
+  const [sources, setSources] = useState('');
+  const [targets, setTargets] = useState('');
+  const [results, setResults] = useState([]);
+  const [granting, setGranting] = useState(false);
+
+  // --- SHARE state ---
+  const [shareFiles, setShareFiles] = useState('');
+  const [shareEmails, setShareEmails] = useState('');
+  const [shareItems, setShareItems] = useState([]);
+  const [shareResults, setShareResults] = useState([]);
+  const [sharing, setSharing] = useState(false);
+
+  useEffect(() => {
+    // Check login status on load
+    fetch('/api/login_status').then(r=>r.json()).then(d => {
+      if (d.logged_in) { setLogin('ok'); setEmail(d.email); }
+    }).catch(()=>{});
+
+    // Check URL params for login callback
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('login') === 'success') {
+      setLogin('ok');
+      // Re-check to get email
+      fetch('/api/login_status').then(r=>r.json()).then(d => {
+        if (d.logged_in) { setEmail(d.email); }
+      }).catch(()=>{});
+      // Clean URL
+      window.history.replaceState({}, '', '/');
+    }
+    if (params.get('error')) {
+      setLogin('idle');
+      window.history.replaceState({}, '', '/');
+    }
+
+    fetch('/api/config').then(r=>r.json()).then(c => {
+      if (c.donor_ids?.length) setSources(c.donor_ids.join('\n'));
+    }).catch(()=>{});
+  }, []);
+
+  const cnt = t => t.split('\n').filter(l=>l.trim()).length;
+
+  // --- Login via OAuth redirect ---
+  const doLogin = () => {
+    if (login === 'ok') {
+      // Logout
+      fetch('/api/logout', {method:'POST'}).then(() => {
+        setLogin('idle');
+        setEmail('');
+      }).catch(()=>{});
+      return;
+    }
+    // Redirect to Google OAuth
+    window.location.href = '/api/auth';
+  };
+
+  // --- IMPORTRANGE Grant ---
+  const doGrant = async () => {
+    const sl = sources.split('\n').filter(l=>l.trim());
+    const tl = targets.split('\n').filter(l=>l.trim());
+    if (!sl.length || !tl.length) return;
+    setGranting(true); setResults([]);
+    fetch('/api/config', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({donor_ids:sl})}).catch(()=>{});
+    try {
+      const r = await fetch('/api/grant', {method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({sources:sl, targets:tl})});
+      const d = await r.json();
+      setResults(d.results || []);
+    } catch(e) {
+      setResults([{target:'Error',source:'',success:false,message:e.message}]);
+    }
+    setGranting(false);
+  };
+
+  // --- SHARE ---
+  const doProcess = () => {
+    const files = shareFiles.split('\n').filter(l=>l.trim());
+    const emails = shareEmails.split('\n').filter(l=>l.trim());
+    const len = Math.min(files.length, emails.length);
+    const items = [];
+    for (let i = 0; i < len; i++) {
+      items.push({
+        file_id: files[i].trim(),
+        email: emails[i].trim(),
+        role: 'writer',
+        message: '',
+        notify: true
+      });
+    }
+    setShareItems(items);
+    setShareResults([]);
+  };
+
+  const updateShareItem = (idx, field, value) => {
+    setShareItems(prev => {
+      const next = [...prev];
+      next[idx] = {...next[idx], [field]: value};
+      return next;
+    });
+  };
+
+  const applyAllRole = () => {
+    if (!shareItems.length) return;
+    const firstRole = shareItems[0].role;
+    setShareItems(prev => prev.map(item => ({...item, role: firstRole})));
+  };
+
+  const applyAllMessage = () => {
+    if (!shareItems.length) return;
+    const firstMsg = shareItems[0].message;
+    setShareItems(prev => prev.map(item => ({...item, message: firstMsg})));
+  };
+
+  const applyAllNotify = () => {
+    if (!shareItems.length) return;
+    const firstNotify = shareItems[0].notify;
+    setShareItems(prev => prev.map(item => ({
+      ...item,
+      notify: firstNotify,
+      message: firstNotify ? item.message : ''
+    })));
+  };
+
+  const doShare = async () => {
+    if (!shareItems.length) return;
+    setSharing(true); setShareResults([]);
+    try {
+      const r = await fetch('/api/share', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({items: shareItems})
+      });
+      const d = await r.json();
+      setShareResults(d.results || []);
+    } catch(e) {
+      setShareResults([{file_id:'Error',email:'',success:false,message:e.message}]);
+    }
+    setSharing(false);
+  };
+
+  // Stats
+  const okN = results.filter(r=>r.success).length;
+  const failN = results.filter(r=>!r.success).length;
+  const total = cnt(sources) * cnt(targets);
+  const canGrant = login==='ok' && cnt(sources)>0 && cnt(targets)>0 && !granting;
+
+  const shareOkN = shareResults.filter(r=>r.success).length;
+  const shareFailN = shareResults.filter(r=>!r.success).length;
+  const canShare = login==='ok' && shareItems.length>0 && !sharing;
+
+  const fileCount = cnt(shareFiles);
+  const emailCount = cnt(shareEmails);
+  const mismatch = fileCount > 0 && emailCount > 0 && fileCount !== emailCount;
+
+  return (
+    <div className="app">
+      {/* Header */}
+      <div className="header">
+        <div className="header-left">
+          <span style={{fontSize:'1.6em'}}>🔑</span>
+          <h1>Auto IMPORTRANGE & Share</h1>
+        </div>
+        <div className="header-right">
+          {login==='ok' && <span className="badge badge-ok">✓ {email}</span>}
+          <button className={`btn btn-login ${login==='ok'?'logged':''}`}
+                  onClick={doLogin}>
+            {login==='ok' ? '🚪 Đăng xuất' : '🔐 Đăng nhập Google'}
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="tabs">
+        <button className={`tab ${activeTab==='importrange'?'active':''}`} onClick={()=>setActiveTab('importrange')}>
+          📋 Auto IMPORTRANGE
+        </button>
+        <button className={`tab ${activeTab==='share'?'active':''}`} onClick={()=>setActiveTab('share')}>
+          📤 Auto Share
+        </button>
+      </div>
+
+      {/* =================== IMPORTRANGE TAB =================== */}
+      {activeTab === 'importrange' && <>
+        <div className="grid">
+          <div className="panel panel-source">
+            <div className="panel-header">
+              <div className="panel-icon">📋</div>
+              <div>
+                <div className="panel-title">File nguồn</div>
+                <div className="panel-sub">Sheets chứa data gốc (IMPORTRANGE từ đây)</div>
+              </div>
+              <div className="panel-count"><b>{cnt(sources)}</b> file</div>
+            </div>
+            <textarea value={sources} onChange={e=>setSources(e.target.value)}
+              placeholder={"Mỗi dòng 1 Sheet ID\n\nVí dụ:\n1uWGZh1b0RqYB3rF7MOxK-IBy3V9PgrNWCKVu3W3Ed2c\n1sUrwl5VIIZit431q-s2-orFtz5S_2wymjpEt80UpyhE\n19wiWOtGrnn_pB_coREhUa7M8tTfDk-XlGt_pyUmZBwQ"} />
+          </div>
+
+          <div className="panel panel-target">
+            <div className="panel-header">
+              <div className="panel-icon">📑</div>
+              <div>
+                <div className="panel-title">File đích</div>
+                <div className="panel-sub">Sheets mới cần cấp quyền IMPORTRANGE</div>
+              </div>
+              <div className="panel-count"><b>{cnt(targets)}</b> file</div>
+            </div>
+            <textarea value={targets} onChange={e=>setTargets(e.target.value)}
+              placeholder={"Mỗi dòng 1 Sheet ID (hỗ trợ paste 100-200 ID cùng lúc)\n\nVí dụ:\n1uWGZh1b0RqYB3rF7MOxK-IBy3V9PgrNWCKVu3W3Ed2c\n1sUrwl5VIIZit431q-s2-orFtz5S_2wymjpEt80UpyhE\n19wiWOtGrnn_pB_coREhUa7M8tTfDk-XlGt_pyUmZBwQ\nabcDEF123456_ghiJKL789012-mnoPQR345678"} />
+          </div>
+        </div>
+
+        <div className="bottom">
+          <button className="btn btn-grant" onClick={doGrant} disabled={!canGrant}>
+            {granting
+              ? <><span style={{animation:'pulse 1.5s infinite'}}>⏳</span> Đang cấp quyền...</>
+              : <>🚀 Cấp quyền ({cnt(sources)} nguồn × {cnt(targets)} đích = {total} lượt)</>}
+          </button>
+
+          {granting && <div className="progress-bar"><div className="progress-fill" style={{width:'100%',animation:'pulse 1.5s infinite'}} /></div>}
+
+          {results.length > 0 && <>
+            <div className="stats">
+              <div className="stat s-total"><div className="stat-val">{results.length}</div><div className="stat-lbl">Tổng</div></div>
+              <div className="stat s-ok"><div className="stat-val">{okN}</div><div className="stat-lbl">Thành công</div></div>
+              <div className="stat s-fail"><div className="stat-val">{failN}</div><div className="stat-lbl">Thất bại</div></div>
+            </div>
+            <div className="results">
+              {results.map((r,i) => (
+                <div key={i} className={`r-item ${r.success?'r-ok':'r-fail'}`}>
+                  {r.success?'✅':'❌'} {r.target?.substring(0,12)}… → {r.source?.substring(0,12)}… : {r.message}
+                </div>
+              ))}
+            </div>
+          </>}
+        </div>
+      </>}
+
+      {/* =================== SHARE TAB =================== */}
+      {activeTab === 'share' && <>
+        <div className="grid">
+          <div className="panel panel-share-files">
+            <div className="panel-header">
+              <div className="panel-icon">📁</div>
+              <div>
+                <div className="panel-title">File IDs / URLs</div>
+                <div className="panel-sub">Mỗi dòng 1 file ID hoặc link Google Drive</div>
+              </div>
+              <div className="panel-count"><b>{fileCount}</b> file</div>
+            </div>
+            <textarea value={shareFiles} onChange={e=>setShareFiles(e.target.value)}
+              placeholder={"Mỗi dòng 1 File ID hoặc URL\n\nHỗ trợ:\n• Google Drive file ID\n• Google Sheets/Docs/Slides URL\n• Google Drive folder URL\n\nVí dụ:\n1YfSH7AIIY10ZlXZur40S6AiIIdDq5B3p\nhttps://docs.google.com/spreadsheets/d/1abc.../edit\nhttps://drive.google.com/file/d/1xyz.../view"} />
+          </div>
+
+          <div className="panel panel-share-emails">
+            <div className="panel-header">
+              <div className="panel-icon">📧</div>
+              <div>
+                <div className="panel-title">Email người nhận</div>
+                <div className="panel-sub">Mỗi dòng 1 email, theo thứ tự tương ứng với file bên trái</div>
+              </div>
+              <div className="panel-count"><b>{emailCount}</b> email</div>
+            </div>
+            <textarea value={shareEmails} onChange={e=>setShareEmails(e.target.value)}
+              placeholder={"Mỗi dòng 1 email\n\nFile thứ 1 → Email thứ 1\nFile thứ 2 → Email thứ 2\n...\n\nVí dụ:\nnguyen.van.a@gmail.com\ntran.thi.b@company.com\nle.van.c@edu.vn"} />
+          </div>
+        </div>
+
+        {/* Mismatch warning */}
+        {mismatch && (
+          <div className="mismatch-warn">
+            ⚠️ Số lượng file ({fileCount}) và email ({emailCount}) không khớp! Chỉ {Math.min(fileCount, emailCount)} cặp đầu tiên sẽ được xử lý.
+          </div>
+        )}
+
+        {/* Process button */}
+        <div className="bottom" style={{marginBottom:20}}>
+          <button className="btn btn-process" onClick={doProcess}
+                  disabled={fileCount === 0 || emailCount === 0}>
+            📋 Process - Xếp lịch chia sẻ ({Math.min(fileCount, emailCount)} cặp)
+          </button>
+        </div>
+
+        {/* Preview table */}
+        {shareItems.length > 0 && (
+          <div className="share-table-wrap">
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:16}}>
+              <div style={{display:'flex',alignItems:'center',gap:10}}>
+                <span style={{fontSize:'1.2em'}}>📊</span>
+                <span style={{fontWeight:700,fontSize:'1.05em'}}>Bảng chia sẻ</span>
+                <span style={{fontSize:'.85em',color:'var(--dim)'}}>({shareItems.length} mục)</span>
+              </div>
+            </div>
+            <div className="share-table-scroll">
+              <table className="share-table">
+                <thead>
+                  <tr>
+                    <th style={{width:44}}>#</th>
+                    <th>File ID</th>
+                    <th>Email</th>
+                    <th>
+                      <div className="th-with-apply">
+                        Loại chia sẻ
+                        <button className="btn-apply" onClick={applyAllRole} title="Áp dụng loại chia sẻ dòng 1 cho tất cả">
+                          ⬇️ Apply All
+                        </button>
+                      </div>
+                    </th>
+                    <th>
+                      <div className="th-with-apply">
+                        Thông báo
+                        <button className="btn-apply" onClick={applyAllNotify} title="Áp dụng cài đặt thông báo dòng 1 cho tất cả">
+                          ⬇️ Apply All
+                        </button>
+                      </div>
+                    </th>
+                    <th>
+                      <div className="th-with-apply">
+                        Ghi chú
+                        <button className="btn-apply" onClick={applyAllMessage} title="Áp dụng ghi chú dòng 1 cho tất cả">
+                          ⬇️ Apply All
+                        </button>
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shareItems.map((item, i) => (
+                    <tr key={i}>
+                      <td className="row-num">{i + 1}</td>
+                      <td className="id-cell" title={item.file_id}>{item.file_id}</td>
+                      <td className="email-cell">{item.email}</td>
+                      <td>
+                        <select value={item.role} onChange={e => updateShareItem(i, 'role', e.target.value)}>
+                          <option value="writer">✏️ Người chỉnh sửa</option>
+                          <option value="reader">👁️ Người xem</option>
+                        </select>
+                      </td>
+                      <td className="notify-cell">
+                        <input type="checkbox" className="notify-check" checked={item.notify}
+                               onChange={e => {
+                                 updateShareItem(i, 'notify', e.target.checked);
+                                 if (!e.target.checked) updateShareItem(i, 'message', '');
+                               }} />
+                      </td>
+                      <td>
+                        <input type="text" value={item.message} placeholder={item.notify ? 'Ghi chú (tùy chọn)' : 'Không thông báo'}
+                               className={item.notify ? '' : 'note-disabled'}
+                               disabled={!item.notify}
+                               onChange={e => updateShareItem(i, 'message', e.target.value)} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Share button */}
+            <div style={{marginTop:20}}>
+              <button className="btn btn-share" onClick={doShare} disabled={!canShare}>
+                {sharing
+                  ? <><span style={{animation:'pulse 1.5s infinite'}}>⏳</span> Đang chia sẻ...</>
+                  : <>🚀 Chia sẻ tất cả ({shareItems.length} file)</>}
+              </button>
+            </div>
+
+            {sharing && <div className="progress-bar"><div className="progress-fill" style={{width:'100%',animation:'pulse 1.5s infinite'}} /></div>}
+
+            {/* Share results */}
+            {shareResults.length > 0 && <>
+              <div className="stats">
+                <div className="stat s-total"><div className="stat-val">{shareResults.length}</div><div className="stat-lbl">Tổng</div></div>
+                <div className="stat s-ok"><div className="stat-val">{shareOkN}</div><div className="stat-lbl">Thành công</div></div>
+                <div className="stat s-fail"><div className="stat-val">{shareFailN}</div><div className="stat-lbl">Thất bại</div></div>
+              </div>
+              <div className="results">
+                {shareResults.map((r,i) => (
+                  <div key={i} className={`r-item ${r.success?'r-ok':'r-fail'}`}>
+                    {r.success?'✅':'❌'} {r.file_id}… → {r.email} : {r.message}
+                  </div>
+                ))}
+              </div>
+            </>}
+          </div>
+        )}
+      </>}
+    </div>
+  );
+}
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
